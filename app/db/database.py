@@ -17,7 +17,7 @@ def init_db():
             port=int(os.getenv('DB_PORT', 5432)),
             database=os.getenv('DB_NAME', 'car_rental'),
             user=os.getenv('DB_USER', 'postgres'),
-            password=os.getenv('DB_PASSWORD', 'password')
+            password=os.getenv('DB_PASSWORD', 'root')
         )
 
         cursor = conn.cursor()

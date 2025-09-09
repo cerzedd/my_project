@@ -1,5 +1,18 @@
 from db.database import conn, cursor
 
+# controllers/client_controller.py
+from db.database import cursor, conn
+
+def get_list_clients():
+    """Получает список всех клиентов."""
+    if cursor is None:
+        raise Exception("Cursor is None! Check database connection.")
+    try:
+        cursor.execute("SELECT * FROM clients")
+        return cursor.fetchall()
+    except Exception as e:
+        print(f"Ошибка при получении списка клиентов: {e}")
+        return []
 def add_client(driver_license, full_name, passport_data, address) -> bool:
     """
     Добавляет нового клиента в базу данных (Create).
