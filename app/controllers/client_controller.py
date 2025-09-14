@@ -1,113 +1,106 @@
-from db.database import conn, cursor
+from sqlmodel import select
+from db.connection import get_session
+from models.client import Client, ClientCreate, ClientUpdate
+from typing import List, Optional
 
-# controllers/client_controller.py
-from db.database import cursor, conn
-
-def get_list_clients():
-    """Получает список всех клиентов."""
-    if cursor is None:
-        raise Exception("Cursor is None! Check database connection.")
-    try:
-        cursor.execute("SELECT * FROM clients")
-        return cursor.fetchall()
-    except Exception as e:
-        print(f"Ошибка при получении списка клиентов: {e}")
-        return []
-def add_client(driver_license, full_name, passport_data, address) -> bool:
+def add_client(client_data: ClientCreate) -> bool:
     """
-    Добавляет нового клиента в базу данных (Create).
-    :param driver_license: Номер вод. удостоверения
-    :param full_name: ФИО клиента
-    :param passport_ Паспортные данные
-    :param address: Адрес
-    :return: True, если добавление успешно, иначе False
+    Добавляет нового клиента в базу данных.
+    :param client_data: Данные для создания клиента
+    :return: True, если успешно, иначе False
     """
     try:
-        cursor.execute(
-            "INSERT INTO clients (driver_license, full_name, passport_data, address, is_active) VALUES (%s, %s, %s, %s, %s)",
-            (driver_license, full_name, passport_data, address, True)
-        )
-        conn.commit()
-        return True
+        with next(get_session()) as session:
+            new_client = Client.from_orm(client_data)
+            session.add(new_client)
+            session.commit()
+            session.refresh(new_client)
+            return True
     except Exception as e:
         print(f"Ошибка при добавлении клиента: {e}")
         return False
 
-def get_client_by_license(license_number):
+def get_client_by_license(license_number: str) -> Optional[Client]:
     """
-    Находит клиента по номеру водительского удостоверения (Read).
+    Находит клиента по номеру водительского удостоверения.
     :param license_number: Номер вод. удостоверения
-    :return: Кортеж с данными клиента или None
+    :return: Объект Client или None
     """
     try:
-        cursor.execute(
-            "SELECT client_id, driver_license, full_name, passport_data, address, is_active FROM clients WHERE driver_license = %s",
-            (license_number,)
-        )
-        return cursor.fetchone()
+        with next(get_session()) as session:
+            statement = select(Client).where(Client.driver_license == license_number)
+            result = session.exec(statement).first()
+            return result
     except Exception as e:
         print(f"Ошибка при поиске клиента: {e}")
         return None
 
-def search_clients_by_name_or_address(search_term):
+def search_clients_by_name_or_address(search_term: str) -> List[Client]:
     """
-    Ищет клиентов по фрагментам ФИО или адреса (Read).
+    Ищет клиентов по фрагментам ФИО или адреса.
     :param search_term: Строка для поиска
-    :return: Список кортежей с данными клиентов
+    :return: Список объектов Client
     """
     try:
-        cursor.execute(
-            "SELECT client_id, driver_license, full_name, passport_data, address, is_active FROM clients WHERE (full_name ILIKE %s OR address ILIKE %s)",
-            (f'%{search_term}%', f'%{search_term}%')
-        )
-        return cursor.fetchall()
+        with next(get_session()) as session:
+            statement = select(Client).where(
+                (Client.full_name.ilike(f'%{search_term}%')) | (Client.address.ilike(f'%{search_term}%'))
+            )
+            results = session.exec(statement).all()
+            return list(results)
     except Exception as e:
         print(f"Ошибка при поиске клиентов: {e}")
         return []
 
-def get_all_clients():
+def get_all_clients() -> List[Client]:
     """
-    Получает всех клиентов (Read).
-    :return: Список кортежей с данными клиентов
+    Получает всех клиентов.
+    :return: Список объектов Client
     """
     try:
-        cursor.execute("SELECT client_id, driver_license, full_name, passport_data, address, is_active FROM clients")
-        return cursor.fetchall()
+        with next(get_session()) as session:
+            statement = select(Client)
+            results = session.exec(statement).all()
+            return list(results)
     except Exception as e:
         print(f"Ошибка при получении списка клиентов: {e}")
         return []
 
-def update_client(client_id, driver_license, full_name, passport_data, address) -> bool:
+def update_client(client_id: int, client_data: ClientUpdate) -> bool:
     """
-    Обновляет данные существующего клиента (Update).
+    Обновляет данные существующего клиента.
     :param client_id: ID клиента
-    :param driver_license: Новый номер вод. удостоверения
-    :param full_name: Новое ФИО
-    :param passport_ Новые паспортные данные
-    :param address: Новый адрес
-    :return: True, если обновление успешно, иначе False
+    :param client_data: Данные для обновления
+    :return: True, если успешно, иначе False
     """
     try:
-        cursor.execute(
-            "UPDATE clients SET driver_license = %s, full_name = %s, passport_data = %s, address = %s WHERE client_id = %s",
-            (driver_license, full_name, passport_data, address, client_id)
-        )
-        conn.commit()
-        return cursor.rowcount > 0
+        with next(get_session()) as session:
+            client = session.get(Client, client_id)
+            if not client:
+                return False
+            for key, value in client_data.dict(exclude_unset=True).items():
+                setattr(client, key, value)
+            session.add(client)
+            session.commit()
+            return True
     except Exception as e:
         print(f"Ошибка при обновлении клиента: {e}")
         return False
 
-def delete_client(client_id) -> bool:
+def delete_client(client_id: int) -> bool:
     """
-    Удаляет клиента из базы данных (Delete). Физическое удаление.
+    Удаляет клиента из базы данных.
     :param client_id: ID клиента
-    :return: True, если удаление успешно, иначе False
+    :return: True, если успешно, иначе False
     """
     try:
-        cursor.execute("DELETE FROM clients WHERE client_id = %s", (client_id,))
-        conn.commit()
-        return cursor.rowcount > 0
+        with next(get_session()) as session:
+            client = session.get(Client, client_id)
+            if not client:
+                return False
+            session.delete(client)
+            session.commit()
+            return True
     except Exception as e:
         print(f"Ошибка при удалении клиента: {e}")
         return False

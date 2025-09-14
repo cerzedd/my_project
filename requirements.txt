@@ -1,2 +1,8 @@
 # requirements.txt
 psycopg2-binary==2.9.6
+
+
+# requirements.txt
+sqlmodel==0.0.17
+psycopg2-binary==2.9.6
+python-dotenv==1.0.1  # Для загрузки переменных окружения из .env

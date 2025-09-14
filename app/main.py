@@ -1,22 +1,14 @@
-from db.database import init_db
-from controllers.client_controller import (
-    add_client, get_client_by_license, search_clients_by_name_or_address,
-    get_all_clients, update_client, delete_client
-)
-from views.client_view import (
-    input_client_data, input_client_id, show_add_client_result,
-    show_update_client_result, show_delete_client_result,
-    show_clients, show_client_details
-)
+from db.connection import create_db_and_tables
+from controllers.client_controller import add_client, get_client_by_license, search_clients_by_name_or_address, get_all_clients, update_client, delete_client
+from models.client import ClientCreate, ClientUpdate
+from views.client_view import input_client_data, input_client_id, show_add_client_result, show_update_client_result, show_delete_client_result, show_clients, show_client_details
 
 def main():
-    conn, cursor = init_db()
-    if not conn or not cursor:
-        print("Не удалось подключиться к базе данных. Завершение работы.")
-        return
+    create_db_and_tables()
+    print("База данных инициализирована.")
 
     while True:
-        print(" ==АРМ Менеджер по прокату автомобилей (CRUD для клиентов)==")
+        print("АРМ Менеджера по прокату автомобилей (CRUD для клиентов)")
         print("1. Добавить нового клиента (Create)")
         print("2. Найти клиента по номеру вод. удостоверения (Read)")
         print("3. Поиск клиентов по ФИО или адресу (Read)")
@@ -24,11 +16,18 @@ def main():
         print("5. Обновить данные клиента (Update)")
         print("6. Удалить клиента (Delete)")
         print("7. Выход")
+        
         choice = input("Выберите действие: ")
 
         if choice == "1":
             driver_license, full_name, passport_data, address = input_client_data()
-            success = add_client(driver_license, full_name, passport_data, address)
+            client_data = ClientCreate(
+                driver_license=driver_license,
+                full_name=full_name,
+                passport_data=passport_data,
+                address=address
+            )
+            success = add_client(client_data)
             show_add_client_result(success)
 
         elif choice == "2":
@@ -47,10 +46,13 @@ def main():
 
         elif choice == "5":
             client_id = input_client_id()
-            current_client = get_client_by_license(None)
-            print("Введите новые данные для клиента:")
             driver_license, full_name, passport_data, address = input_client_data()
-            success = update_client(client_id, driver_license, full_name, passport_data, address)
+            client_data = ClientUpdate(
+                full_name=full_name,
+                passport_data=passport_data,
+                address=address
+            )
+            success = update_client(client_id, client_data)
             show_update_client_result(success)
 
         elif choice == "6":
